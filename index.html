@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puntos Críticos Chile — Temporada de Precipitaciones</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F1720;
+    --bg-panel:#16212C;
+    --bg-panel-2:#1C2A37;
+    --ink:#E8EDF2;
+    --muted:#8CA0B3;
+    --muted-2:#5D7284;
+    --line:#26333F;
+    --teal:#4FB6A8;
+    --amber:#E0B84D;
+    --copper:#E08D45;
+    --red:#D5514A;
+    --font-display:'Barlow Condensed',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
+  ::selection{background:var(--copper);color:#0F1720;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-track{background:var(--bg-panel);}
+  ::-webkit-scrollbar-thumb{background:var(--muted-2);border-radius:4px;}
+
+  .wrap{max-width:1440px;margin:0 auto;padding:28px 28px 48px;}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;
+    border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:22px;flex-wrap:wrap;}
+  .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--copper);margin:0 0 8px;display:flex;align-items:center;gap:8px;}
+  .eyebrow::before{content:'';width:7px;height:7px;background:var(--copper);display:inline-block;
+    box-shadow:0 0 0 3px rgba(224,141,69,.18);}
+  h1{font-family:var(--font-display);font-weight:700;font-size:44px;line-height:1;margin:0 0 6px;
+    letter-spacing:.01em;}
+  h1 em{font-style:normal;color:var(--copper);}
+  .subtitle{color:var(--muted);font-size:14.5px;max-width:640px;line-height:1.5;margin:0;}
+  .meta{text-align:right;font-family:var(--font-mono);font-size:11.5px;color:var(--muted-2);line-height:1.7;}
+  .meta b{color:var(--muted);font-weight:500;}
+  .meta a{color:var(--teal);text-decoration:none;}
+  .meta a:hover{text-decoration:underline;}
+
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);
+    border:1px solid var(--line);margin-bottom:22px;}
+  .kpi{background:var(--bg-panel);padding:16px 18px;}
+  .kpi .label{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted-2);margin-bottom:8px;}
+  .kpi .value{font-family:var(--font-display);font-size:32px;font-weight:600;line-height:1;color:var(--ink);}
+  .kpi .value span{font-size:16px;color:var(--muted);font-weight:500;}
+  .kpi .sub{font-size:11.5px;color:var(--muted);margin-top:6px;}
+  .kpi.accent .value{color:var(--red);}
+
+  .grid{display:grid;grid-template-columns:1fr 380px;gap:16px;margin-bottom:16px;}
+  .panel{background:var(--bg-panel);border:1px solid var(--line);}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;
+    padding:14px 18px;border-bottom:1px solid var(--line);}
+  .panel-head h2{font-family:var(--font-display);font-size:19px;font-weight:600;margin:0;
+    text-transform:uppercase;letter-spacing:.03em;}
+  .panel-head .count{font-family:var(--font-mono);font-size:11px;color:var(--muted-2);}
+
+  #map{height:640px;width:100%;background:#0c131a;}
+  #map.dark-tiles .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.7);}
+  #map .leaflet-marker-pane, #map .leaflet-popup-pane, #map .leaflet-overlay-pane{filter:none;}
+  .leaflet-popup-content-wrapper{background:var(--bg-panel-2);color:var(--ink);border-radius:2px;
+    font-family:var(--font-body);border:1px solid var(--line);}
+  .leaflet-popup-tip{background:var(--bg-panel-2);}
+  .leaflet-popup-content{margin:12px 14px;font-size:12.5px;line-height:1.6;}
+  .pop-comuna{font-family:var(--font-display);font-size:16px;font-weight:600;color:var(--copper);
+    text-transform:uppercase;margin-bottom:2px;}
+  .pop-row{display:flex;gap:6px;}
+  .pop-row b{color:var(--muted);font-weight:500;min-width:64px;}
+  .leaflet-container{font-family:var(--font-body);}
+
+  .filters{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);}
+  .filters select{background:var(--bg-panel-2);color:var(--ink);border:1px solid var(--line);
+    font-family:var(--font-mono);font-size:11.5px;padding:7px 9px;flex:1;min-width:140px;cursor:pointer;}
+  .filters select:focus{outline:1px solid var(--copper);}
+  .filters select.basemap{flex:0 1 160px;border-color:var(--teal);color:var(--teal);}
+
+  .legend{display:flex;gap:14px;padding:10px 18px;flex-wrap:wrap;border-top:1px solid var(--line);
+    font-family:var(--font-mono);font-size:11px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+
+  .ranklist{max-height:640px;overflow-y:auto;}
+  .rank-row{display:grid;grid-template-columns:28px 1fr 52px;align-items:center;gap:10px;
+    padding:9px 18px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s;}
+  .rank-row:hover{background:var(--bg-panel-2);}
+  .rank-row.active{background:var(--bg-panel-2);box-shadow:inset 3px 0 0 var(--copper);}
+  .rank-num{font-family:var(--font-mono);font-size:11px;color:var(--muted-2);}
+  .rank-row:nth-child(-n+3) .rank-num{color:var(--red);font-weight:600;}
+  .rank-name{font-size:12.5px;font-weight:500;}
+  .rank-region{font-family:var(--font-mono);font-size:9px;color:var(--muted-2);text-transform:uppercase;}
+  .rank-bar-track{height:4px;background:var(--line);margin-top:5px;width:100%;}
+  .rank-bar-fill{height:100%;background:linear-gradient(90deg,var(--amber),var(--red));}
+  .rank-sub{font-family:var(--font-mono);font-size:9.5px;color:var(--muted-2);margin-top:4px;}
+  .rank-score{font-family:var(--font-mono);font-size:15px;text-align:right;color:var(--ink);}
+
+  .charts{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;}
+  .chart-box{padding:16px 18px 20px;}
+  .chart-box canvas{max-height:260px;}
+
+  .insights{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px;}
+  .insight{padding:18px;border-left:2px solid var(--copper);background:var(--bg-panel);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .insight h3{font-family:var(--font-display);font-size:15px;text-transform:uppercase;letter-spacing:.03em;
+    margin:0 0 8px;color:var(--copper);font-weight:600;}
+  .insight p{font-size:12.5px;line-height:1.65;color:var(--muted);margin:0;}
+  .insight b{color:var(--ink);font-weight:600;}
+
+  footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:var(--font-mono);font-size:10.5px;color:var(--muted-2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+
+  /* Overlay de carga y errores */
+  #loadOverlay{position:fixed;inset:0;background:rgba(15,23,32,.96);z-index:2000;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+    font-family:var(--font-mono);font-size:12px;color:var(--muted);}
+  .spinner{width:36px;height:36px;border:3px solid var(--line);border-top-color:var(--copper);border-radius:50%;
+    animation:spin .9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .errbox{background:#2a1518;border:1px solid var(--red);color:#f0b8b5;padding:14px 16px;
+    font-size:12px;line-height:1.6;max-width:560px;font-family:var(--font-body);}
+  .errbox code{font-family:var(--font-mono);color:var(--amber);}
+
+  /* Panel de mapeo manual de columnas */
+  #mappingPanel{max-width:520px;background:var(--bg-panel);border:1px solid var(--line);padding:20px;}
+  #mappingPanel h3{font-family:var(--font-display);font-size:18px;text-transform:uppercase;margin:0 0 12px;color:var(--copper);}
+  .mapfield{margin-bottom:10px;}
+  .mapfield label{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;color:var(--muted-2);display:block;margin-bottom:3px;}
+  .mapfield select{width:100%;background:var(--bg-panel-2);color:var(--ink);border:1px solid var(--line);
+    font-family:var(--font-mono);font-size:11.5px;padding:7px;}
+  #applyMapBtn{width:100%;padding:10px;border:none;background:var(--copper);color:#0F1720;
+    font-family:var(--font-display);font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;margin-top:8px;}
+  #applyMapBtn:hover{background:var(--amber);}
+
+  @media (max-width:980px){
+    .grid{grid-template-columns:1fr;}
+    .charts{grid-template-columns:1fr;}
+    .insights{grid-template-columns:1fr;}
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    h1{font-size:32px;}
+    #map{height:440px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <p class="eyebrow">Chile · Temporada Invierno 2026</p>
+      <h1>Puntos Críticos <em>Chile</em></h1>
+      <p class="subtitle" id="subtitle">Diagnóstico nacional de puntos críticos reportados frente a precipitaciones — causas, niveles de riesgo y soluciones propuestas por región y comuna.</p>
+    </div>
+    <div class="meta">
+      <div><b>Fuente:</b> Datos oficiales SENAPRED — <a href="https://geoportalonemi.maps.arcgis.com/apps/dashboards/493456845a614ababbf0222be36e445b" target="_blank" rel="noopener">dashboard oficial ↗</a></div>
+      <div><b>Diseño:</b> Departamento de Geografía · U. de Chile</div>
+      <div id="metaCobertura"><b>Cobertura:</b> —</div>
+    </div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Mapa de puntos críticos</h2>
+        <span class="count" id="mapCount"></span>
+      </div>
+      <div class="filters">
+        <select id="fBase" class="basemap" title="Mapa base">
+          <option value="dark">◐ Base: Oscuro</option>
+          <option value="osm">◑ Base: OpenStreetMap</option>
+        </select>
+        <select id="fRegion"><option value="">Todas las regiones</option></select>
+        <select id="fComuna"><option value="">Todas las comunas</option></select>
+        <select id="fCausa"><option value="">Todas las causas</option></select>
+        <select id="fRiesgo"><option value="">Todo nivel de riesgo</option></select>
+        <select id="fTipo"><option value="">Todo tipo de solución</option></select>
+      </div>
+      <div id="map"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Ranking · Complejidad</h2>
+        <span class="count" id="rankCount"></span>
+      </div>
+      <div class="ranklist" id="ranklist"></div>
+    </div>
+  </div>
+
+  <div class="panel charts">
+    <div class="chart-box">
+      <div class="panel-head" style="padding:0 0 10px;border:none;"><h2 style="font-size:15px;">Causas de puntos críticos</h2></div>
+      <canvas id="chartCausas"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="panel-head" style="padding:0 0 10px;border:none;"><h2 style="font-size:15px;">Tipo de solución</h2></div>
+      <canvas id="chartTipo"></canvas>
+    </div>
+    <div class="chart-box">
+      <div class="panel-head" style="padding:0 0 10px;border:none;"><h2 style="font-size:15px;">Nivel de riesgo</h2></div>
+      <canvas id="chartRiesgo"></canvas>
+    </div>
+  </div>
+
+  <div class="insights" id="insights"></div>
+
+  <footer>
+    <span>Índice de complejidad comunal = 30% volumen de puntos + 30% severidad promedio + 20% % nivel máximo + 20% % soluciones de infraestructura, normalizado 0–100 a escala nacional bajo el filtro vigente.</span>
+    <span id="footTotal">— registros geolocalizados</span>
+  </footer>
+
+</div>
+
+<div id="loadOverlay">
+  <div class="spinner" id="loadSpinner"></div>
+  <div id="loadMsg">Leyendo Puntos_Críticos_INV_2026.xlsx…</div>
+  <div id="loadErr"></div>
+  <div id="dropZone" style="display:none;max-width:520px;width:90%;">
+    <div style="border:2px dashed var(--muted-2);padding:34px 24px;text-align:center;background:var(--bg-panel);cursor:pointer;" id="dropInner">
+      <div style="font-family:var(--font-display);font-size:20px;text-transform:uppercase;color:var(--copper);margin-bottom:8px;">Cargar el Excel manualmente</div>
+      <div style="font-family:var(--font-body);font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:16px;">
+        No fue posible leer el adjunto automáticamente.<br>
+        Arrastra aquí el archivo <b style="color:var(--ink);">Puntos_Críticos_INV_2026.xlsx</b><br>o haz clic para seleccionarlo desde tu computador.
+      </div>
+      <button id="pickBtn" style="padding:10px 22px;border:none;background:var(--copper);color:#0F1720;font-family:var(--font-display);font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;">Seleccionar archivo</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+    </div>
+  </div>
+  <div id="mappingPanel" style="display:none;">
+    <h3>Configurar columnas</h3>
+    <div id="mappingFields"></div>
+    <button id="applyMapBtn">Aplicar y construir dashboard</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+// =================== utilidades ===================
+function norm(s){
+  if(s===null||s===undefined) return '';
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+}
+const fmt = n => n.toLocaleString('es-CL');
+
+const CANDIDATES = {
+  region:  ['region','región','nombre region','nom region','reg'],
+  comuna:  ['comuna','nombre comuna','nom comuna'],
+  causa:   ['causa','tipo de amenaza','amenaza','evento','causas'],
+  nivel:   ['nivel de riesgo','nivel riesgo','nivel','riesgo','criticidad','prioridad'],
+  tipo:    ['tipo de solucion','tipo de solución','tipo solucion','solucion','solución','medida','accion','acción'],
+  lat:     ['latitud','lat','coord y','coordenada y','y'],
+  lon:     ['longitud','long','lng','lon','coord x','coordenada x','x'],
+  nombre:  ['nombre','punto critico','punto crítico','descripcion','descripción','ubicacion','ubicación','direccion','dirección','sector','lugar']
+};
+
+const NIVEL_ORDER = ['bajo','medio','moderado','alto','muy alto','critico','extremo'];
+const NIVEL_COLORS_BASE = {'bajo':'#4FB6A8','medio':'#E0B84D','moderado':'#E0B84D','alto':'#E08D45','muy alto':'#D5514A','critico':'#D5514A','extremo':'#9E2B47'};
+const EXTRA_PALETTE = ['#4FB6A8','#E0B84D','#E08D45','#D5514A','#8E6BB8','#5D7284'];
+
+let rawRows=[], headers=[], mapping={};
+let dataset=[];               // {region,comuna,causa,nivel,tipo,nombre,lat,lon}
+let nivelList=[], nivelColor={};
+let map, pointsLayer, markers=[], baseLayersDef={}, currentBase=null;
+let chartCausas, chartTipo, chartRiesgo;
+
+// =================== carga del Excel ===================
+function showLoadError(html){
+  document.getElementById('loadSpinner').style.display='none';
+  document.getElementById('loadMsg').style.display='none';
+  document.getElementById('loadErr').innerHTML='<div class="errbox">'+html+'</div>';
+}
+
+function showDropZone(){
+  document.getElementById('loadSpinner').style.display='none';
+  document.getElementById('loadMsg').style.display='none';
+  document.getElementById('dropZone').style.display='block';
+}
+
+function hideDropZone(){
+  document.getElementById('dropZone').style.display='none';
+  document.getElementById('loadErr').innerHTML='';
+}
+
+// --- carga manual: selector de archivo + arrastrar y soltar ---
+function setupManualLoad(){
+  const inner=document.getElementById('dropInner');
+  const input=document.getElementById('fileInput');
+  document.getElementById('pickBtn').addEventListener('click',e=>{e.stopPropagation();input.click();});
+  inner.addEventListener('click',()=>input.click());
+  input.addEventListener('change',()=>{ if(input.files.length) handleManualFile(input.files[0]); });
+  ['dragover','dragenter'].forEach(ev=>inner.addEventListener(ev,e=>{
+    e.preventDefault(); inner.style.borderColor='#E08D45';
+  }));
+  ['dragleave','drop'].forEach(ev=>inner.addEventListener(ev,e=>{
+    e.preventDefault(); inner.style.borderColor='';
+  }));
+  inner.addEventListener('drop',e=>{
+    if(e.dataTransfer.files.length) handleManualFile(e.dataTransfer.files[0]);
+  });
+}
+
+function handleManualFile(file){
+  const reader=new FileReader();
+  reader.onload=()=>{ 
+    try{
+      parseWorkbook(new Uint8Array(reader.result));
+      hideDropZone();
+    }catch(err){
+      showLoadError('El archivo seleccionado no pudo ser procesado: <code>'+(err&&err.message?err.message:err)+'</code>');
+      showDropZone();
+    }
+  };
+  reader.onerror=()=>showLoadError('No fue posible leer el archivo seleccionado.');
+  reader.readAsArrayBuffer(file);
+}
+
+async function readWithFallbacks(){
+  const nfc='Puntos_Cr\u00edticos_INV_2026.xlsx';
+  const nfd='Puntos_Cri\u0301ticos_INV_2026.xlsx';
+  const plain='Puntos_Criticos_INV_2026.xlsx';
+  // 1) entorno Claude.ai: adjuntos de la conversación
+  if(window.fs && window.fs.readFile){
+    const variants=[nfc,nfd,nfc.normalize('NFC'),nfc.normalize('NFD'),plain];
+    for(const name of variants){
+      try{ return await window.fs.readFile(name); }catch(e){}
+    }
+  }
+  // 2) hosting web (GitHub Pages, etc.): archivo en la misma carpeta que el index.html
+  const urls=[plain, encodeURIComponent(nfc), encodeURIComponent(nfd), 'datos.xlsx'];
+  for(const u of urls){
+    try{
+      const res=await fetch(u);
+      if(res.ok) return new Uint8Array(await res.arrayBuffer());
+    }catch(e){}
+  }
+  throw new Error('Archivo no encontrado');
+}
+
+function guessColumn(keywords){
+  const nh = headers.map(h=>({raw:h,n:norm(h)}));
+  for(const kw of keywords){
+    const e = nh.find(h=>h.n===norm(kw)); if(e) return e.raw;
+  }
+  for(const kw of keywords){
+    const p = nh.find(h=>h.n.includes(norm(kw))); if(p) return p.raw;
+  }
+  return '';
+}
+
+function renderMappingUI(){
+  const labels={region:'Región',comuna:'Comuna',causa:'Causa',nivel:'Nivel de riesgo',tipo:'Tipo de solución',lat:'Latitud',lon:'Longitud',nombre:'Nombre / descripción (opcional)'};
+  const wrap=document.getElementById('mappingFields');
+  wrap.innerHTML='';
+  Object.keys(labels).forEach(key=>{
+    const div=document.createElement('div');
+    div.className='mapfield';
+    const opts=['<option value="">— ninguna —</option>'].concat(
+      headers.map(h=>`<option value="${h.replace(/"/g,'&quot;')}" ${h===mapping[key]?'selected':''}>${h}</option>`)
+    );
+    div.innerHTML=`<label>${labels[key]}</label><select data-key="${key}">${opts.join('')}</select>`;
+    wrap.appendChild(div);
+  });
+  document.getElementById('loadSpinner').style.display='none';
+  document.getElementById('loadMsg').style.display='none';
+  document.getElementById('mappingPanel').style.display='block';
+}
+
+document.getElementById('applyMapBtn').addEventListener('click',()=>{
+  document.querySelectorAll('#mappingFields select').forEach(sel=>{
+    mapping[sel.getAttribute('data-key')]=sel.value;
+  });
+  if(!mapping.lat||!mapping.lon){
+    showLoadError('Selecciona al menos las columnas de <b>Latitud</b> y <b>Longitud</b>.');
+    return;
+  }
+  document.getElementById('loadErr').innerHTML='';
+  document.getElementById('mappingPanel').style.display='none';
+  buildDataset();
+});
+
+function parseWorkbook(buf){
+  const wb=XLSX.read(buf,{type:'array',cellDates:true});
+  // elegir la hoja con más filas
+  let best=null,bestN=-1;
+  wb.SheetNames.forEach(sn=>{
+    const j=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:'',raw:true});
+    if(j.length>bestN){bestN=j.length;best=j;}
+  });
+  if(!best||best.length===0){ throw new Error('El archivo no contiene filas de datos.'); }
+  rawRows=best.map(r=>{
+    const c={}; Object.keys(r).forEach(k=>c[String(k).trim()]=r[k]); return c;
+  });
+  headers=Object.keys(rawRows[0]);
+  mapping={};
+  Object.keys(CANDIDATES).forEach(k=>mapping[k]=guessColumn(CANDIDATES[k]));
+  if(!mapping.lat||!mapping.lon){
+    renderMappingUI();
+    return;
+  }
+  buildDataset();
+}
+
+async function loadFile(){
+  setupManualLoad();
+  try{
+    const buf=await readWithFallbacks();
+    parseWorkbook(buf instanceof Uint8Array ? buf : new Uint8Array(buf));
+  }catch(err){
+    // el adjunto no está disponible: ofrecer carga manual
+    showDropZone();
+  }
+}
+
+// =================== construcción del dataset ===================
+function parseCoord(v){
+  if(typeof v==='number') return v;
+  if(v===null||v===undefined) return NaN;
+  let s=String(v).trim().replace(/\s/g,'');
+  // formato chileno con coma decimal
+  if(/^-?\d{1,3},\d+$/.test(s)) s=s.replace(',','.');
+  else s=s.replace(/,/g,'');
+  return parseFloat(s);
+}
+
+function buildDataset(){
+  dataset=[];
+  rawRows.forEach(r=>{
+    let lat=parseCoord(r[mapping.lat]);
+    let lon=parseCoord(r[mapping.lon]);
+    if(isNaN(lat)||isNaN(lon)) return;
+    // corrige lat/lon invertidos (Chile: lat -17..-56, lon -66..-76)
+    if(lat<-60&&lon>-60){ const t=lat; lat=lon; lon=t; }
+    if(lat<-57||lat>-17||lon<-80||lon>-64) return; // fuera de Chile continental+costa
+    dataset.push({
+      region: mapping.region?String(r[mapping.region]||'Sin dato').trim():'Sin dato',
+      comuna: mapping.comuna?String(r[mapping.comuna]||'Sin dato').trim():'Sin dato',
+      causa:  mapping.causa?String(r[mapping.causa]||'Sin dato').trim():'Sin dato',
+      nivel:  mapping.nivel?String(r[mapping.nivel]||'Sin dato').trim():'Sin dato',
+      tipo:   mapping.tipo?String(r[mapping.tipo]||'Sin dato').trim():'Sin dato',
+      nombre: mapping.nombre?String(r[mapping.nombre]||''):'',
+      lat,lon
+    });
+  });
+  if(dataset.length===0){
+    showLoadError('No se encontraron filas con coordenadas válidas dentro de Chile usando las columnas seleccionadas.');
+    renderMappingUI();
+    return;
+  }
+  initNiveles();
+  initApp();
+  document.getElementById('loadOverlay').style.display='none';
+}
+
+function initNiveles(){
+  const uniq=[...new Set(dataset.map(d=>d.nivel))];
+  const known=uniq.filter(v=>NIVEL_ORDER.includes(norm(v)))
+    .sort((a,b)=>NIVEL_ORDER.indexOf(norm(a))-NIVEL_ORDER.indexOf(norm(b)));
+  const unknown=uniq.filter(v=>!NIVEL_ORDER.includes(norm(v))).sort();
+  nivelList=known.concat(unknown);
+  nivelColor={};
+  nivelList.forEach((v,i)=>{
+    nivelColor[v]=NIVEL_COLORS_BASE[norm(v)]||EXTRA_PALETTE[i%EXTRA_PALETTE.length];
+  });
+  document.getElementById('legend').innerHTML=nivelList.map(v=>
+    `<span><i class="dot" style="background:${nivelColor[v]}"></i>${v}</span>`).join('');
+}
+
+function nivelRank(v){ // 1..n para severidad
+  const i=nivelList.indexOf(v);
+  return i<0?1:i+1;
+}
+function isTopNivel(v){ return nivelList.length>0 && v===nivelList[nivelList.length-1]; }
+function isAltoPlus(v){
+  const n=norm(v);
+  if(n.includes('alto')||n.includes('critic')||n.includes('extremo')) return true;
+  return false;
+}
+function isInfraTipo(v){
+  const n=norm(v);
+  return n.includes('infraestructura')||n.includes('obra');
+}
+
+// =================== app (mapa, filtros, gráficos) ===================
+const fBase=document.getElementById('fBase');
+const fRegion=document.getElementById('fRegion');
+const fComuna=document.getElementById('fComuna');
+const fCausa=document.getElementById('fCausa');
+const fRiesgo=document.getElementById('fRiesgo');
+const fTipo=document.getElementById('fTipo');
+const mapCount=document.getElementById('mapCount');
+
+function fillSelect(sel, values, keepAll){
+  const current=sel.value;
+  while(sel.options.length>1) sel.remove(1);
+  values.forEach(v=>{
+    const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o);
+  });
+  if(keepAll && values.includes(current)) sel.value=current; else sel.value='';
+}
+
+function initApp(){
+  // ---- selects ----
+  const regiones=[...new Set(dataset.map(d=>d.region))].sort((a,b)=>a.localeCompare(b,'es'));
+  fillSelect(fRegion,regiones,false);
+  refreshComunas();
+  fillSelect(fCausa,[...new Set(dataset.map(d=>d.causa))].sort((a,b)=>a.localeCompare(b,'es')),false);
+  fillSelect(fRiesgo,nivelList,false);
+  fillSelect(fTipo,[...new Set(dataset.map(d=>d.tipo))].sort((a,b)=>a.localeCompare(b,'es')),false);
+
+  document.getElementById('metaCobertura').innerHTML=
+    `<b>Cobertura:</b> ${regiones.length} regiones · ${[...new Set(dataset.map(d=>d.comuna))].length} comunas`;
+  document.getElementById('footTotal').textContent=fmt(dataset.length)+' registros geolocalizados';
+  document.getElementById('subtitle').textContent=
+    `Diagnóstico de los ${fmt(dataset.length)} puntos críticos reportados frente a precipitaciones a lo largo de Chile — causas, niveles de riesgo y soluciones propuestas por región y comuna.`;
+
+  // ---- mapa ----
+  map=L.map('map',{scrollWheelZoom:true,preferCanvas:true});
+  map.fitBounds(L.latLngBounds([-56.2,-76.5],[-17.4,-66.0]));
+
+  baseLayersDef={
+    dark:{ layer:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors',subdomains:'abc',maxZoom:19}), invert:true },
+    osm:{ layer:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors',subdomains:'abc',maxZoom:19}), invert:false }
+  };
+  setBase('dark');
+  setTimeout(()=>map.invalidateSize(),200);
+
+  pointsLayer=L.layerGroup().addTo(map);
+  markers=dataset.map(d=>{
+    const color=nivelColor[d.nivel]||'#5D7284';
+    const r=isTopNivel(d.nivel)?6:isAltoPlus(d.nivel)?5:4;
+    const m=L.circleMarker([d.lat,d.lon],{radius:r,color:'#0F1720',weight:1,fillColor:color,fillOpacity:.9});
+    m._d=d;
+    m.bindPopup(`<div class="pop-comuna">${d.comuna}</div>
+      ${d.nombre?`<div class="pop-row"><b>Punto</b><span>${d.nombre}</span></div>`:''}
+      <div class="pop-row"><b>Región</b><span>${d.region}</span></div>
+      <div class="pop-row"><b>Causa</b><span>${d.causa}</span></div>
+      <div class="pop-row"><b>Riesgo</b><span>${d.nivel}</span></div>
+      <div class="pop-row"><b>Solución</b><span>${d.tipo}</span></div>`);
+    return m;
+  });
+
+  // ---- gráficos ----
+  Chart.defaults.font.family="'Inter',sans-serif";
+  Chart.defaults.color='#8CA0B3';
+  Chart.defaults.font.size=11;
+
+  chartCausas=new Chart(document.getElementById('chartCausas'),{
+    type:'bar',
+    data:{labels:[],datasets:[{data:[],backgroundColor:'#E08D45',borderRadius:1,maxBarThickness:14}]},
+    options:{indexAxis:'y',animation:{duration:280},plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'#26333F'},ticks:{color:'#5D7284'},beginAtZero:true},
+              y:{grid:{display:false},ticks:{color:'#8CA0B3',font:{size:10.5}}}}}
+  });
+  chartTipo=new Chart(document.getElementById('chartTipo'),{
+    type:'doughnut',
+    data:{labels:[],datasets:[{data:[],backgroundColor:[],borderColor:'#16212C',borderWidth:3}]},
+    options:{animation:{duration:280},plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:14}}},cutout:'62%'}
+  });
+  chartRiesgo=new Chart(document.getElementById('chartRiesgo'),{
+    type:'bar',
+    data:{labels:nivelList,datasets:[{data:[],backgroundColor:nivelList.map(v=>nivelColor[v]),borderRadius:2,maxBarThickness:46}]},
+    options:{animation:{duration:280},plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false}},y:{grid:{color:'#26333F'},ticks:{color:'#5D7284'},beginAtZero:true}}}
+  });
+
+  // ---- eventos ----
+  fBase.addEventListener('change',()=>setBase(fBase.value));
+  fRegion.addEventListener('change',()=>{ refreshComunas(); applyFilters(true); });
+  [fComuna,fCausa,fRiesgo,fTipo].forEach(el=>el.addEventListener('change',()=>applyFilters(el===fComuna)));
+
+  applyFilters(false);
+}
+
+function setBase(key){
+  if(currentBase) map.removeLayer(baseLayersDef[currentBase].layer);
+  currentBase=key;
+  baseLayersDef[key].layer.addTo(map);
+  document.getElementById('map').classList.toggle('dark-tiles',baseLayersDef[key].invert);
+}
+
+function refreshComunas(){
+  const vr=fRegion.value;
+  const pool=vr?dataset.filter(d=>d.region===vr):dataset;
+  const comunas=[...new Set(pool.map(d=>d.comuna))].sort((a,b)=>a.localeCompare(b,'es'));
+  fillSelect(fComuna,comunas,true);
+}
+
+// =================== filtros / agregación ===================
+function passes(d,skipComuna){
+  if(fRegion.value && d.region!==fRegion.value) return false;
+  if(!skipComuna && fComuna.value && d.comuna!==fComuna.value) return false;
+  if(fCausa.value && d.causa!==fCausa.value) return false;
+  if(fRiesgo.value && d.nivel!==fRiesgo.value) return false;
+  if(fTipo.value && d.tipo!==fTipo.value) return false;
+  return true;
+}
+
+function computeAgg(pts){
+  const riesgos={},tipos={},causas={},regiones={};
+  nivelList.forEach(v=>riesgos[v]=0);
+  pts.forEach(d=>{
+    riesgos[d.nivel]=(riesgos[d.nivel]||0)+1;
+    tipos[d.tipo]=(tipos[d.tipo]||0)+1;
+    causas[d.causa]=(causas[d.causa]||0)+1;
+    regiones[d.region]=(regiones[d.region]||0)+1;
+  });
+  return {total:pts.length,riesgos,tipos,causas,regiones};
+}
+
+function computeRanking(){
+  // ranking comunal comparable: aplica todos los filtros EXCEPTO comuna
+  const groups={};
+  dataset.forEach(d=>{
+    if(!passes(d,true)) return;
+    const key=d.region+'||'+d.comuna;
+    if(!groups[key]) groups[key]={region:d.region,c:d.comuna,n:0,sev:0,top:0,infra:0,latS:0,lonS:0};
+    const g=groups[key];
+    g.n++; g.sev+=nivelRank(d.nivel);
+    if(isTopNivel(d.nivel)) g.top++;
+    if(isInfraTipo(d.tipo)) g.infra++;
+    g.latS+=d.lat; g.lonS+=d.lon;
+  });
+  const rows=Object.values(groups).map(g=>({
+    region:g.region,c:g.c,n:g.n,
+    sevProm:g.sev/g.n,
+    topPct:100*g.top/g.n,
+    infraPct:100*g.infra/g.n,
+    altomasPct:0,
+    lat:g.latS/g.n, lon:g.lonS/g.n
+  }));
+  // % alto o más
+  const altoCount={};
+  dataset.forEach(d=>{
+    if(!passes(d,true)) return;
+    const key=d.region+'||'+d.comuna;
+    if(isAltoPlus(d.nivel)) altoCount[key]=(altoCount[key]||0)+1;
+  });
+  rows.forEach(r=>{
+    r.altomasPct=100*((altoCount[r.region+'||'+r.c]||0)/r.n);
+  });
+  const maxN=Math.max(...rows.map(r=>r.n),1);
+  const nLv=Math.max(nivelList.length-1,1);
+  rows.forEach(r=>{
+    const normN=100*r.n/maxN;
+    const normSev=Math.max(0,Math.min(100,100*(r.sevProm-1)/nLv));
+    r.idx=Math.round((0.30*normN+0.30*normSev+0.20*r.topPct+0.20*r.infraPct)*10)/10;
+  });
+  rows.sort((a,b)=>b.idx-a.idx);
+  rows.forEach((r,i)=>r.rank=i+1);
+  return rows;
+}
+
+// =================== renders ===================
+function renderKPIs(agg,topRow){
+  const total=agg.total||0;
+  let altoMas=0;
+  Object.keys(agg.riesgos).forEach(k=>{ if(isAltoPlus(k)) altoMas+=agg.riesgos[k]; });
+  let infraN=0,defN=0;
+  Object.keys(agg.tipos).forEach(k=>{
+    const nk=norm(k);
+    if(nk==='sin dato'||nk.includes('no especific')||nk.includes('no aplica')) return;
+    defN+=agg.tipos[k];
+    if(isInfraTipo(k)) infraN+=agg.tipos[k];
+  });
+  const infraPct=defN?Math.round(100*infraN/defN):0;
+  const regEntries=Object.entries(agg.regiones).sort((a,b)=>b[1]-a[1]);
+  const topRegion=regEntries[0];
+
+  document.getElementById('kpis').innerHTML=`
+    <div class="kpi"><div class="label">Puntos críticos</div><div class="value">${fmt(total)}</div><div class="sub">bajo el filtro actual</div></div>
+    <div class="kpi accent"><div class="label">Riesgo Alto o superior</div><div class="value">${total?Math.round(100*altoMas/total):0}<span>%</span></div><div class="sub">${fmt(altoMas)} puntos</div></div>
+    <div class="kpi"><div class="label">Requieren infraestructura</div><div class="value">${infraPct}<span>%</span></div><div class="sub">del total con solución definida</div></div>
+    <div class="kpi"><div class="label">Región con más puntos</div><div class="value" style="font-size:22px;">${topRegion?topRegion[0]:'—'}</div><div class="sub">${topRegion?fmt(topRegion[1])+' puntos':'sin datos'}</div></div>
+    <div class="kpi accent"><div class="label">Comuna más compleja</div><div class="value" style="font-size:22px;">${topRow?topRow.c:'—'}</div><div class="sub">${topRow?('índice '+topRow.idx+'/100 · '+fmt(topRow.n)+' puntos'):'sin datos con este filtro'}</div></div>
+  `;
+}
+
+function renderRankingList(rows){
+  const ranklist=document.getElementById('ranklist');
+  document.getElementById('rankCount').textContent=fmt(rows.length)+' comunas';
+  ranklist.innerHTML='';
+  if(!rows.length){
+    ranklist.innerHTML='<div style="padding:16px 18px;color:var(--muted-2);font-size:12px;">Ninguna comuna registra puntos con estos filtros.</div>';
+    return;
+  }
+  const maxIdx=rows[0].idx||1;
+  const frag=document.createDocumentFragment();
+  rows.slice(0,150).forEach(c=>{
+    const row=document.createElement('div');
+    row.className='rank-row';
+    if(fComuna.value===c.c) row.classList.add('active');
+    row.innerHTML=`
+      <div class="rank-num">${String(c.rank).padStart(2,'0')}</div>
+      <div>
+        <div class="rank-name">${c.c}</div>
+        <div class="rank-region">${c.region}</div>
+        <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${(c.idx/maxIdx*100).toFixed(0)}%"></div></div>
+        <div class="rank-sub">${fmt(c.n)} pts · ${c.altomasPct.toFixed(0)}% alto+ · ${c.infraPct.toFixed(0)}% infra.</div>
+      </div>
+      <div class="rank-score">${c.idx}</div>`;
+    row.addEventListener('click',()=>{
+      fRegion.value=c.region;
+      refreshComunas();
+      fComuna.value=c.c;
+      map.setView([c.lat,c.lon],12,{animate:true});
+      applyFilters(false);
+    });
+    frag.appendChild(row);
+  });
+  ranklist.appendChild(frag);
+}
+
+function updateCharts(agg){
+  const causaEntries=Object.entries(agg.causas).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  chartCausas.data.labels=causaEntries.map(e=>e[0].length>30?e[0].slice(0,28)+'…':e[0]);
+  chartCausas.data.datasets[0].data=causaEntries.map(e=>e[1]);
+  chartCausas.update();
+
+  const tipoEntries=Object.entries(agg.tipos).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  chartTipo.data.labels=tipoEntries.map(e=>e[0]);
+  chartTipo.data.datasets[0].data=tipoEntries.map(e=>e[1]);
+  chartTipo.data.datasets[0].backgroundColor=tipoEntries.map((e,i)=>isInfraTipo(e[0])?'#D5514A':EXTRA_PALETTE[i%EXTRA_PALETTE.length]);
+  chartTipo.update();
+
+  chartRiesgo.data.labels=nivelList;
+  chartRiesgo.data.datasets[0].data=nivelList.map(v=>agg.riesgos[v]||0);
+  chartRiesgo.data.datasets[0].backgroundColor=nivelList.map(v=>nivelColor[v]);
+  chartRiesgo.update();
+}
+
+function renderInsights(agg,rows){
+  const total=agg.total||0;
+  const causaEntries=Object.entries(agg.causas).sort((a,b)=>b[1]-a[1]);
+  const top2=causaEntries.slice(0,2);
+  const top2N=top2.reduce((s,e)=>s+e[1],0);
+  const causasPct=total?Math.round(100*top2N/total):0;
+  let infraN=0,defN=0;
+  Object.keys(agg.tipos).forEach(k=>{
+    const nk=norm(k);
+    if(nk==='sin dato'||nk.includes('no especific')||nk.includes('no aplica')) return;
+    defN+=agg.tipos[k];
+    if(isInfraTipo(k)) infraN+=agg.tipos[k];
+  });
+  const infraPct=defN?Math.round(100*infraN/defN):0;
+  const top3=rows.slice(0,3).map(c=>c.c).join(', ')||'sin comunas con este filtro';
+
+  document.getElementById('insights').innerHTML=`
+    <div class="insight">
+      <h3>Concentración de causas</h3>
+      <p>${total?`El <b>${causasPct}%</b> de los puntos críticos bajo este filtro se explica por las dos causas principales: <b>${top2.map(e=>e[0].toLowerCase()).join('</b> y <b>')}</b>.`:'No hay puntos que cumplan este filtro.'}</p>
+    </div>
+    <div class="insight">
+      <h3>Comunas más complejas</h3>
+      <p><b>${top3}</b> encabezan el índice de complejidad bajo este filtro, combinando volumen de puntos, severidad promedio y demanda de obras.</p>
+    </div>
+    <div class="insight">
+      <h3>Costo de la solución</h3>
+      <p>${defN?`El <b>${infraPct}%</b> de los puntos con solución definida bajo este filtro requiere obras de <b>infraestructura</b> y no solo mantención — inversión con Serviu-MINVU, Vialidad-MOP u Obras Hidráulicas-MOP.`:'No hay soluciones definidas para este filtro.'}</p>
+    </div>`;
+}
+
+// =================== orquestador ===================
+function applyFilters(zoomToComuna){
+  pointsLayer.clearLayers();
+  let visible=0;
+  const visPts=[];
+  markers.forEach(m=>{
+    if(passes(m._d,false)){ pointsLayer.addLayer(m); visible++; visPts.push(m._d); }
+  });
+  mapCount.textContent=fmt(visible)+' de '+fmt(dataset.length)+' puntos';
+
+  if(zoomToComuna && fComuna.value && visPts.length){
+    const lat=visPts.reduce((s,d)=>s+d.lat,0)/visPts.length;
+    const lon=visPts.reduce((s,d)=>s+d.lon,0)/visPts.length;
+    map.setView([lat,lon],12,{animate:true});
+  }else if(!fRegion.value&&!fComuna.value){
+    // vista nacional
+  }else if(fRegion.value&&!fComuna.value&&visPts.length){
+    const lats=visPts.map(d=>d.lat),lons=visPts.map(d=>d.lon);
+    map.fitBounds([[Math.min(...lats),Math.min(...lons)],[Math.max(...lats),Math.max(...lons)]],{padding:[30,30]});
+  }
+
+  const rows=computeRanking();
+  renderRankingList(rows);
+
+  const agg=computeAgg(visPts);
+  renderKPIs(agg,rows[0]);
+  updateCharts(agg);
+  renderInsights(agg,rows);
+}
+
+loadFile();
+})();
+</script>
+</body>
+</html>
